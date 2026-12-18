@@ -10,7 +10,7 @@ import {
   results,
   type Receipt,
 } from '../src/search.ts'
-import { commit, decide, readOrders, cancel, type Attempt } from '../src/booking.ts'
+import { decide, type Attempt } from '../src/booking.ts'
 import { stays } from '../src/catalog.ts'
 const [standard, twin, family] = stays[0].rooms
 const now = '2026-12-18'
@@ -63,20 +63,12 @@ test('가격이 다르면 동의 전 확정 금지, 재확인한 금액으로만
 test('조회 이후 다른 예약으로 재고가 소진되면 확정 거절', () => {
   assert.equal(decide(a, [{ ...order, key: 'other', units: 3 }], now).state, 'stock')
 })
-test('저장 후 응답이 사라져도 동일 요청 재처리 시 예약 한 건만 존재', () => {
-  let value: string | null = null
-  const storage = {
-    getItem: () => value,
-    setItem: (_: string, v: string) => {
-      value = v
-    },
-  }
-  const current = { ...a, q: defaults(), scenario: 'lost' as const }
-  current.presented = quote(standard, current.q).total
-  assert.equal(commit(current, storage).state, 'lost')
-  const result = commit({ ...current, retry: true }, storage)
-  assert.equal(result.state, 'done')
-  assert.equal(readOrders(storage).length, 1)
-  assert.equal(cancel(a.key, storage)[0].cancelled, true)
-  assert.ok(available(standard, current.q, readOrders(storage)))
+test('응답 유실 재조회는 재고와 무관하게 기존 결과만 반환하고 누락 시 생성 금지', () => {
+  const retry = { ...a, scenario: 'lost' as const, retry: true }
+  assert.deepEqual(decide(retry, [order], now), { state: 'done', receipt: order })
+  assert.deepEqual(decide(retry, [], now), { state: 'missing' })
+  assert.deepEqual(decide(retry, [{ ...order, cancelled: true }], now), {
+    state: 'done',
+    receipt: { ...order, cancelled: true },
+  })
 })

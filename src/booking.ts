@@ -47,10 +47,7 @@ export function decide(a: Attempt, history: Receipt[], now?: string): Outcome {
     },
   }
 }
-// 한 브라우저의 데모 원장으로 한정하며, 저장 실패를 성공으로 알리지 않습니다.
-const storageKey = 'stayflow-v1-orders'
-export function readOrders(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): Receipt[] {
-  const data = JSON.parse(storage.getItem(storageKey) ?? '[]')
+export function validateOrders(data: unknown): Receipt[] {
   if (
     !Array.isArray(data) ||
     data.some(
@@ -75,21 +72,4 @@ export function readOrders(storage: Pick<Storage, 'getItem' | 'setItem'> = local
   )
     throw Error('예약 내역을 읽지 못했습니다.')
   return data
-}
-export function commit(a: Attempt, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): Outcome {
-  const all = readOrders(storage)
-  const result = decide(a, all)
-  if (result.state === 'done' && !all.some((x) => x.key === a.key)) {
-    storage.setItem(storageKey, JSON.stringify([result.receipt, ...all]))
-    if (a.scenario === 'lost') return { state: 'lost' }
-  }
-  return result
-}
-export function cancel(key: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
-  const next = readOrders(storage).map((b) => (b.key === key ? { ...b, cancelled: true } : b))
-  storage.setItem(storageKey, JSON.stringify(next))
-  return next
-}
-export function exclusive<T>(action: () => T) {
-  return navigator.locks ? navigator.locks.request(storageKey, action) : Promise.resolve().then(action)
 }

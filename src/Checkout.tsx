@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Alert, Select, Checkbox, Badge } from '@forma-ui/react'
 import { CheckCircle2 } from 'lucide-react'
-import { cancel, commit, exclusive, scenarios, type Scenario } from './booking'
+import { scenarios, type Scenario } from './booking'
+import { cancel, commit } from './ledger'
 import { type Query, type Receipt, nights, quote } from './search'
 import { type Room, type Stay, money, rooms } from './catalog'
 
@@ -54,17 +55,9 @@ export function Booking({
     await new Promise((resolve) => setTimeout(resolve, 430))
     try {
       if (ticket !== attempt.current) return
-      const result = await exclusive(() =>
-        ticket === attempt.current
-          ? commit({
-              room,
-              q,
-              key,
-              presented: total,
-              scenario: mode,
-              retry: step === 'offline' || lookup.current,
-            })
-          : null,
+      const result = await commit(
+        { room, q, key, presented: total, scenario: mode, retry: step === 'offline' || lookup.current },
+        () => ticket === attempt.current,
       )
       if (!result) return
       if (result.state === 'lost') lookup.current = true
@@ -235,7 +228,7 @@ export function Orders({
   const [failed, error] = useState(false)
   async function remove(key: string) {
     try {
-      await exclusive(() => cancel(key))
+      await cancel(key)
       ask('')
       refresh()
       error(false)

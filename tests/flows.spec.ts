@@ -1,6 +1,26 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+async function storedCount(p: Page, clear = false) {
+  return p.evaluate(
+    (remove) =>
+      new Promise<number>((resolve, reject) => {
+        const req = indexedDB.open('stayflow-v1-orders')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const db = req.result
+          const tx = db.transaction('ledger', remove ? 'readwrite' : 'readonly')
+          const store = tx.objectStore('ledger')
+          if (remove) store.clear()
+          const result = store.get('orders')
+          tx.oncomplete = () => resolve(result.result?.length ?? 0)
+          tx.onabort = () => reject(tx.error)
+          db.close()
+        }
+      }),
+    clear,
+  )
+}
 const start = async (p: Page) => {
   await p.goto('/')
   await expect(p.getByRole('article')).toHaveCount(12)
@@ -143,10 +163,7 @@ for (const mode of ['normal', 'offline', 'price', 'lost']) {
         await expect(p.getByRole('dialog')).toContainText('15,000원')
         await scan(p, true)
       }
-      if (mode === 'lost')
-        await expect
-          .poll(() => p.evaluate(() => JSON.parse(localStorage.getItem('stayflow-v1-orders') || '[]').length))
-          .toBe(1)
+      if (mode === 'lost') expect(await storedCount(p)).toBe(1)
       await action.press('Enter')
     }
     await expect(p.getByRole('heading', { name: '예약이 완료되었습니다' })).toBeFocused()
@@ -163,11 +180,11 @@ test('응답 유실 뒤 기록이 사라져도 결과 확인이 예약을 새로
   await book(p, 'lost')
   const lookup = button(p, '예약 결과 확인')
   await expect(lookup).toBeFocused()
-  await p.evaluate(() => localStorage.removeItem('stayflow-v1-orders'))
+  await storedCount(p, true)
   await lookup.press('Enter')
   await expect(p.getByRole('dialog').getByRole('status')).toContainText('새 예약은 생성하지 않았습니다')
   await expect(button(p, '예약 내역 보기')).toBeFocused()
-  expect(await p.evaluate(() => localStorage.getItem('stayflow-v1-orders'))).toBeNull()
+  expect(await storedCount(p)).toBe(0)
 })
 test('품절 안내 후 대체 객실 선택', async ({ page: p }) => {
   await book(p, 'stock')
@@ -178,14 +195,15 @@ test('품절 안내 후 대체 객실 선택', async ({ page: p }) => {
 })
 test('저장소 읽기 실패 후 재시도', async ({ page: p }) => {
   await p.addInitScript(() => {
-    const read = Storage.prototype.getItem
+    const read = IDBObjectStore.prototype.get
     let fail = true
-    Storage.prototype.getItem = function (k) {
-      if (k === 'stayflow-v1-orders' && fail) {
+    IDBObjectStore.prototype.get = function (key) {
+      const result = read.call(this, key)
+      if (key === 'orders' && fail) {
         fail = false
-        throw Error('저장소 오류')
+        this.transaction.abort()
       }
-      return read.call(this, k)
+      return result
     }
   })
   await p.goto('/')

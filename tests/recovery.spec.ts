@@ -35,14 +35,15 @@ test('두 탭에서 마지막 객실을 동시에 요청해도 한 건만 확정
 })
 test('저장하지 못한 예약을 성공으로 표시하지 않고 재시도 허용', async ({ page }) => {
   await page.addInitScript(() => {
-    const write = Storage.prototype.setItem
+    const write = IDBObjectStore.prototype.put
     let first = true
-    Storage.prototype.setItem = function (key, value) {
-      if (first && key === 'stayflow-v1-orders') {
+    IDBObjectStore.prototype.put = function (value, key) {
+      const result = write.call(this, value, key)
+      if (first && key === 'orders') {
         first = false
-        throw Error('저장 실패')
+        this.transaction.abort()
       }
-      return write.call(this, key, value)
+      return result
     }
   })
   const submit = await prepare(page)

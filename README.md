@@ -17,7 +17,7 @@
 
 ## 구현과 검증
 
-- **예약 신뢰성** — 날짜별 재고와 최종 견적을 제출 직전에 다시 계산합니다. Web Locks를 지원하는 Chrome의 두 탭에서 마지막 1실을 동시에 요청해 1건 확정과 1건 품절을 확인했습니다.
+- **예약 신뢰성** — 날짜별 재고와 최종 견적을 제출 직전에 다시 계산합니다. IndexedDB 트랜잭션을 적용하고 Chrome의 두 탭에서 마지막 1실을 동시에 요청해 1건 확정과 1건 품절을 확인했습니다.
 - **모바일 사진 최적화** — 화면에 맞는 WebP를 제공해 390px, DPR 1의 첫 진입 사진 5장 응답 본문 합계를 736,108바이트에서 173,682바이트로 76.4% 줄였습니다. [측정 원본](docs/image-samples.json)
 - **접근성** — [Forma UI](https://github.com/starzzangna/forma-ui)의 컴포넌트 8종을 사용합니다. 키보드 조작, 초점 복원, 로딩·오류·빈 결과와 대화상자를 Playwright와 axe로 점검합니다.
 
@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-[개발 서버](http://127.0.0.1:4330/)는 4330번 포트를 사용합니다. 빌드한 화면은 `pnpm build` 후 `pnpm preview`로 [4331번 포트](http://127.0.0.1:4331/)에서 확인합니다. Web Crypto 및 Web Locks를 사용하므로 localhost, 루프백 주소 또는 HTTPS에서 실행해 주세요.
+[개발 서버](http://127.0.0.1:4330/)는 4330번 포트를 사용합니다. 빌드한 화면은 `pnpm build` 후 `pnpm preview`로 [4331번 포트](http://127.0.0.1:4331/)에서 확인합니다. Web Crypto와 IndexedDB를 사용하므로 localhost, 루프백 주소 또는 HTTPS에서 실행해 주세요.
 
 ```sh
 pnpm verify

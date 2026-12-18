@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { areas, stays, rooms, money, picture } from './catalog'
 import { type Query, type Receipt, defaults, parse, encode, results, toggle, nights } from './search'
-import { readOrders } from './booking'
+import { readOrders, ledgerName } from './ledger'
 import { Find, Filters } from './Find'
 import { Booking, Orders } from './Checkout'
 import { RoomList, Compare, Selection } from './Rooms'
@@ -73,21 +73,30 @@ function App() {
     }
     window.addEventListener('popstate', navigate)
     window.addEventListener('storage', sync)
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(ledgerName) : null
+    if (channel) channel.onmessage = refresh
     return () => {
+      channel?.close()
       window.removeEventListener('popstate', navigate)
       window.removeEventListener('storage', sync)
     }
   }, [])
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let active = true
+    const timer = setTimeout(async () => {
       try {
-        load(readOrders())
+        const orders = await readOrders()
+        if (!active) return
+        load(orders)
         mark('ok')
       } catch {
-        mark('error')
+        if (active) mark('error')
       }
     }, 100)
-    return () => clearTimeout(timer)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [revision])
   useEffect(() => {
     // 원래 버튼이 사라진 경우(예: 마지막 객실 예약)에는 결과 제목으로 돌아갑니다.
